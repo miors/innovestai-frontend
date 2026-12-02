@@ -20,6 +20,9 @@ export const Header = () => {
         <Link to="/portfolio" className="hover:text-blue-400">
           Portfolio
         </Link>
+        <Link to="/profile" className="hover:text-blue-400">
+          Profile
+        </Link>
       </nav>
       <div className="flex items-center gap-3 text-sm">
         <span className="hidden sm:inline">{user.email}</span>
