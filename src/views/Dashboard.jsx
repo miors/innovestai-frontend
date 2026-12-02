@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LineChart,
   AreaChart,
@@ -89,6 +89,9 @@ export const Dashboard = () => {
   const [range, setRange] = useState("1Y"); // 1W | 1M | 3M | 1Y
   const [chartType, setChartType] = useState("line"); // line | area | candle
   const [newsFilter, setNewsFilter] = useState("ALL");
+  const [assetToRemove, setAssetToRemove] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const removeDialogRef = useRef(null);
 
   const loadWatchlist = async () => {
     try {
@@ -288,8 +291,24 @@ export const Dashboard = () => {
       if (selected?.id === id) setSelected(null);
       toast.success("Asset removed");
       loadWatchlist();
+      return true;
     } catch (err) {
       toast.error(err.message);
+      return false;
+    }
+  };
+
+  const confirmRemove = async () => {
+    if (!assetToRemove || removing) return;
+
+    setRemoving(true);
+    try {
+      const removed = await handleDelete(assetToRemove.id);
+      if (removed) {
+        removeDialogRef.current.close();
+      }
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -549,9 +568,12 @@ export const Dashboard = () => {
                       {item.asset_type === "crypto" ? "CRY" : "STK"}
                     </span>
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(item.id);
+                      type="button"
+                      aria-label={`Remove ${item.symbol} from watchlist`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setAssetToRemove(item);
+                        removeDialogRef.current.showModal();
                       }}
                       className="shrink-0 text-red-400 hover:text-red-300"
                     >
@@ -726,6 +748,48 @@ export const Dashboard = () => {
           </div>
         </section>
       </main>
+      <dialog
+        ref={removeDialogRef}
+        aria-labelledby="remove-asset-title"
+        aria-describedby="remove-asset-description"
+        onCancel={(event) => {
+          if (removing) event.preventDefault();
+        }}
+        onClose={() => setAssetToRemove(null)}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-slate-600 bg-slate-800 p-6 text-slate-100 shadow-xl backdrop:bg-black/70"
+      >
+        <h2 id="remove-asset-title" className="text-lg font-semibold">
+          Remove {assetToRemove?.symbol}?
+        </h2>
+
+        <p
+          id="remove-asset-description"
+          className="mt-2 text-sm text-slate-300"
+        >
+          This removes the asset from your watchlist, along with its saved
+          holding details and strategy notes. This action cannot be undone.
+        </p>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            autoFocus
+            disabled={removing}
+            onClick={() => removeDialogRef.current.close()}
+            className="rounded bg-slate-700 px-4 py-2 hover:bg-slate-600 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={removing}
+            onClick={confirmRemove}
+            className="rounded bg-red-600 px-4 py-2 font-semibold hover:bg-red-500 disabled:opacity-50"
+          >
+            {removing ? "Removing..." : "Remove asset"}
+          </button>
+        </div>
+      </dialog>
       {items.length > 0 && (
         <section id="news-section" className="mt-4 rounded-lg bg-slate-800 p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
