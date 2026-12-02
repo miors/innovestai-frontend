@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Header } from "../components/Header";
 import { useAuth } from "../context/AuthContext";
+import { hasPasswordSymbol } from "../helper/password";
 
 export const Profile = () => {
   const { user, updatePassword } = useAuth();
@@ -18,6 +19,11 @@ export const Profile = () => {
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+
+    if (!hasPasswordSymbol(password)) {
+      setError("Password must contain at least one symbol: ! @ # $ % ^ & *");
       return;
     }
 
@@ -66,6 +72,9 @@ export const Profile = () => {
                 required
                 className="w-full rounded bg-slate-700 px-3 py-2"
               />
+              <p className="mt-1 text-xs text-slate-400">
+                At least 6 characters and one symbol: ! @ # $ % ^ & *
+              </p>
             </div>
 
             <div>

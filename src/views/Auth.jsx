@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Logo } from "../components/Logo";
+import { hasPasswordSymbol } from "../helper/password";
 
 export const Auth = () => {
   const { login, signUp, loginWithOAuth } = useAuth();
@@ -25,6 +26,10 @@ export const Auth = () => {
     e.preventDefault();
     setError("");
     setMessage("");
+    if (isSignUp && !hasPasswordSymbol(password)) {
+      setError("Password must contain at least one symbol: ! @ # $ % ^ & *");
+      return;
+    }
     try {
       if (isSignUp) {
         const data = await signUp(email, password);
@@ -83,6 +88,11 @@ export const Auth = () => {
           required
           className="w-full rounded bg-slate-700 px-3 py-2"
         />
+        {isSignUp && (
+          <p className="text-xs text-slate-400">
+            At least 6 characters and one symbol: ! @ # $ % ^ & *
+          </p>
+        )}
         <button
           type="submit"
           className="w-full rounded bg-blue-600 py-2 hover:bg-blue-500"
