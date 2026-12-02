@@ -20,6 +20,10 @@ import { apiFetch } from "../helper/api-fetch";
 const Marquee = MarqueeModule.default ?? MarqueeModule;
 
 const RANGES = { "1W": 7, "1M": 30, "3M": 90, "1Y": 365 };
+const DEFAULT_ASSETS = {
+  SPY: { symbol: "SPY", asset_type: "stock" },
+  BTC: { symbol: "BTC", asset_type: "crypto" },
+};
 
 const SENTIMENT_STYLES = {
   positive: "border-emerald-500 bg-emerald-500/15 text-emerald-300",
@@ -68,6 +72,9 @@ export const Dashboard = () => {
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
+
+  const [defaultKey, setDefaultKey] = useState("SPY");
+  const chartAsset = selected ?? DEFAULT_ASSETS[defaultKey];
   const [history, setHistory] = useState([]);
   const [note, setNote] = useState("");
   const [analysis, setAnalysis] = useState("");
@@ -161,24 +168,48 @@ export const Dashboard = () => {
     };
   }, [items]);
 
+  // useEffect(() => {
+  //   if (!selected) {
+  //     // eslint-disable-next-line react-hooks/set-state-in-effect
+  //     setHistory([]);
+  //     return;
+  //   }
+  //   const loadHistory = async () => {
+  //     setLoadingChart(true);
+  //     setChartError("");
+  //     setHistory([]);
+  //     try {
+  //       const jsonRes = await apiFetch(
+  //         `market/stocks/history/${selected.symbol}?type=${selected.asset_type}`,
+  //         "Failed to load price history",
+  //       );
+
+  //       const data = jsonRes ?? {};
+
+  //       setHistory(data.results ?? []);
+  //     } catch (err) {
+  //       setChartError(err.message);
+  //     } finally {
+  //       setLoadingChart(false);
+  //     }
+  //   };
+  //   loadHistory();
+  // }, [selected]);
+
+  const chartSymbol = chartAsset.symbol;
+  const chartAssetType = chartAsset.asset_type;
+
   useEffect(() => {
-    if (!selected) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setHistory([]);
-      return;
-    }
     const loadHistory = async () => {
       setLoadingChart(true);
       setChartError("");
       setHistory([]);
       try {
         const jsonRes = await apiFetch(
-          `market/stocks/history/${selected.symbol}?type=${selected.asset_type}`,
+          `market/stocks/history/${chartSymbol}?type=${chartAssetType}`,
           "Failed to load price history",
         );
-
         const data = jsonRes ?? {};
-
         setHistory(data.results ?? []);
       } catch (err) {
         setChartError(err.message);
@@ -187,7 +218,7 @@ export const Dashboard = () => {
       }
     };
     loadHistory();
-  }, [selected]);
+  }, [chartSymbol, chartAssetType]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -535,94 +566,107 @@ export const Dashboard = () => {
 
         <section className="rounded-lg bg-slate-800 p-4">
           <h2 className="mb-2 font-semibold">Market Chart</h2>
-          {selected ? (
-            <div>
-              <p className="font-semibold">{selected.symbol}</p>
-              <p
-                className={`text-sm ${chartError ? "text-red-400" : "text-slate-400"}`}
-              >
-                {loadingChart
-                  ? "Loading chart..."
-                  : chartError
-                    ? chartError
-                    : `${chartData.length} data points`}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <div className="flex gap-1">
-                  {Object.keys(RANGES).map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => setRange(r)}
-                      className={`shrink-0 rounded px-2 py-1 text-xs ${
-                        range === r
-                          ? "bg-blue-600"
-                          : "bg-slate-700 hover:bg-slate-600"
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1">
-                  {["line", "area", "candle"].map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setChartType(t)}
-                      className={`shrink-0 rounded px-2 py-1 text-xs capitalize ${
-                        chartType === t
-                          ? "bg-blue-600"
-                          : "bg-slate-700 hover:bg-slate-600"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
+          <div>
+            {!selected && (
+              <div className="mb-2 flex items-center gap-2">
+                <span className="text-sm text-slate-400">Market overview</span>
+                {Object.keys(DEFAULT_ASSETS).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDefaultKey(key)}
+                    className={`rounded px-2 py-1 text-xs ${
+                      defaultKey === key
+                        ? "bg-blue-600"
+                        : "bg-slate-700 hover:bg-slate-600"
+                    }`}
+                  >
+                    {key}
+                  </button>
+                ))}
               </div>
-              <div
-                className="mt-2 h-64"
-                hidden={loadingChart || history.length === 0}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  {chartType === "candle" ? (
-                    <ComposedChart data={chartData}>
-                      {axes}
-                      <Bar
-                        dataKey="range"
-                        shape={<Candle />}
-                        isAnimationActive={false}
-                      />
-                    </ComposedChart>
-                  ) : chartType === "area" ? (
-                    <AreaChart data={chartData}>
-                      {axes}
-                      <Area
-                        type="monotone"
-                        dataKey="close"
-                        stroke="#3b82f6"
-                        fill="#3b82f6"
-                        fillOpacity={0.2}
-                      />
-                    </AreaChart>
-                  ) : (
-                    <LineChart data={chartData}>
-                      {axes}
-                      <Line
-                        type="monotone"
-                        dataKey="close"
-                        stroke="#3b82f6"
-                        dot={false}
-                      />
-                    </LineChart>
-                  )}
-                </ResponsiveContainer>
+            )}
+            <p className="font-semibold">{chartAsset.symbol}</p>
+            <p
+              className={`text-sm ${chartError ? "text-red-400" : "text-slate-400"}`}
+            >
+              {loadingChart
+                ? "Loading chart..."
+                : chartError
+                  ? chartError
+                  : `${chartData.length} data points`}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex gap-1">
+                {Object.keys(RANGES).map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setRange(r)}
+                    className={`shrink-0 rounded px-2 py-1 text-xs ${
+                      range === r
+                        ? "bg-blue-600"
+                        : "bg-slate-700 hover:bg-slate-600"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1">
+                {["line", "area", "candle"].map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setChartType(t)}
+                    className={`shrink-0 rounded px-2 py-1 text-xs capitalize ${
+                      chartType === t
+                        ? "bg-blue-600"
+                        : "bg-slate-700 hover:bg-slate-600"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
               </div>
             </div>
-          ) : (
-            <p className="text-sm text-slate-400">
-              Select an asset from your watchlist.
-            </p>
-          )}
+            <div
+              className="mt-2 h-64"
+              hidden={loadingChart || history.length === 0}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                {chartType === "candle" ? (
+                  <ComposedChart data={chartData}>
+                    {axes}
+                    <Bar
+                      dataKey="range"
+                      shape={<Candle />}
+                      isAnimationActive={false}
+                    />
+                  </ComposedChart>
+                ) : chartType === "area" ? (
+                  <AreaChart data={chartData}>
+                    {axes}
+                    <Area
+                      type="monotone"
+                      dataKey="close"
+                      stroke="#3b82f6"
+                      fill="#3b82f6"
+                      fillOpacity={0.2}
+                    />
+                  </AreaChart>
+                ) : (
+                  <LineChart data={chartData}>
+                    {axes}
+                    <Line
+                      type="monotone"
+                      dataKey="close"
+                      stroke="#3b82f6"
+                      dot={false}
+                    />
+                  </LineChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+          </div>
         </section>
 
         <section className="rounded-lg bg-slate-800 p-4">
