@@ -11,6 +11,7 @@ import { Toaster } from "react-hot-toast";
 import { Auth } from "./views/Auth";
 import { Dashboard } from "./views/Dashboard";
 import { Portfolio } from "./views/Portfolio";
+import { Profile } from "./views/Profile";
 
 function App() {
   return (
@@ -45,6 +46,15 @@ function App() {
             element={
               <ProtectedRoute>
                 <Portfolio />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
               </ProtectedRoute>
             }
           />
