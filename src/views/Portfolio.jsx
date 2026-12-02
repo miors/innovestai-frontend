@@ -3,6 +3,7 @@ import { Header } from "../components/Header";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import toast from "react-hot-toast";
 import { apiFetch } from "../helper/api-fetch";
+import { HoldingStatus } from "../components/HoldingStatus";
 
 const COLORS = [
   "#3b82f6",
@@ -173,7 +174,7 @@ export const Portfolio = () => {
                 <th className="p-2">Symbol</th>
                 <th className="p-2">Type</th>
                 <th className="p-2">Quantity</th>
-                <th className="p-2">Buy price</th>
+                <th className="p-2">Ave. Buy price</th>
                 <th className="p-2">Price</th>
                 <th className="p-2">Value</th>
                 <th className="p-2">P/L</th>
@@ -227,7 +228,10 @@ const HoldingRow = ({ item, price, onSave }) => {
 
   return (
     <tr className="border-t border-slate-700">
-      <td className="p-2 font-semibold">{item.symbol}</td>
+      <td className="p-2">
+        <span className="font-semibold">{item.symbol}</span>
+        <HoldingStatus item={item} />
+      </td>
       <td className="p-2 text-slate-400">{item.asset_type}</td>
       <td className="p-2">
         <input

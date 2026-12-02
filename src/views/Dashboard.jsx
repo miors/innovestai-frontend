@@ -16,6 +16,7 @@ import { AiAnalysis } from "../components/AiAnalysis";
 import MarqueeModule from "react-fast-marquee";
 import toast from "react-hot-toast";
 import { apiFetch } from "../helper/api-fetch";
+import { HoldingStatus } from "../components/HoldingStatus";
 
 const Marquee = MarqueeModule.default ?? MarqueeModule;
 
@@ -544,8 +545,11 @@ export const Dashboard = () => {
                     selected?.id === item.id ? "bg-blue-700" : "bg-slate-700"
                   }`}
                 >
-                  <span className="w-14 shrink-0 truncate font-semibold">
-                    {item.symbol}
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">
+                      {item.symbol}
+                    </span>
+                    <HoldingStatus item={item} />
                   </span>
                   <span className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
                     <span className="shrink-0 whitespace-nowrap text-right font-mono tabular-nums text-slate-300">
