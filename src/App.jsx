@@ -18,7 +18,7 @@ function App() {
     <Router>
       <div className="min-h-screen bg-slate-900 text-slate-100">
         <Toaster
-          position="top-right"
+          position="top-center"
           toastOptions={{
             style: {
               background: "#1e293b",
