@@ -267,13 +267,18 @@ export const Dashboard = () => {
     e.preventDefault();
 
     try {
-      await apiFetch(`watchlist`, "Failed to add asset", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      await apiFetch(
+        `watchlist`,
+        "Failed to add asset",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ symbol, asset_type: assetType }),
         },
-        body: JSON.stringify({ symbol, asset_type: assetType }),
-      });
+        true,
+      );
 
       toast.success(`${symbol.toUpperCase()} added`);
       setSymbol("");
