@@ -5,6 +5,10 @@ import { hasPasswordSymbol } from "../helper/password";
 
 export const Profile = () => {
   const { user, updatePassword } = useAuth();
+  const hasEmailPassword = user?.app_metadata?.providers?.includes("email");
+  const passwordAction = hasEmailPassword
+    ? "Change password"
+    : "Set an InnovestAI password";
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -52,7 +56,12 @@ export const Profile = () => {
         </section>
 
         <section className="mt-4 rounded-lg bg-slate-800 p-4">
-          <h3 className="font-semibold">Change password</h3>
+          <h3 className="font-semibold">{passwordAction}</h3>
+
+          <p className="mt-1 text-sm text-slate-400">
+            This password is for InnovestAI only; it does not change your Google
+            password.
+          </p>
 
           <form
             onSubmit={handlePasswordChange}
@@ -109,7 +118,7 @@ export const Profile = () => {
               disabled={saving}
               className="rounded bg-blue-600 px-4 py-2 hover:bg-blue-500 disabled:opacity-50"
             >
-              {saving ? "Updating..." : "Update password"}
+              {saving ? "Saving..." : passwordAction}
             </button>
           </form>
         </section>
