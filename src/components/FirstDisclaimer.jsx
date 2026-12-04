@@ -6,18 +6,18 @@ const DISCLAIMER_VERSION = "1";
 
 export const FirstUseDisclaimer = () => {
   const { user } = useAuth();
-  const [isOpen, setIsOpen] = useState(false);
+
+  if (!user?.id) return null;
+
+  return <UserDisclaimer key={user.id} userId={user.id} />;
+};
+
+const UserDisclaimer = ({ userId }) => {
+  const storageKey = `innovestai.disclaimer.v${DISCLAIMER_VERSION}.${userId}`;
+  const [isOpen, setIsOpen] = useState(
+    () => localStorage.getItem(storageKey) !== "acknowledged",
+  );
   const dialogRef = useRef(null);
-
-  useEffect(() => {
-    if (!user?.id) {
-      setIsOpen(false);
-      return;
-    }
-
-    const key = `innovestai.disclaimer.v${DISCLAIMER_VERSION}.${user.id}`;
-    setIsOpen(localStorage.getItem(key) !== "acknowledged");
-  }, [user?.id]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -31,10 +31,7 @@ export const FirstUseDisclaimer = () => {
   }, [isOpen]);
 
   const acknowledge = () => {
-    if (!user?.id) return;
-
-    const key = `innovestai.disclaimer.v${DISCLAIMER_VERSION}.${user.id}`;
-    localStorage.setItem(key, "acknowledged");
+    localStorage.setItem(storageKey, "acknowledged");
     setIsOpen(false);
   };
 
