@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LineChart,
   AreaChart,
@@ -16,10 +16,15 @@ import { AiAnalysis } from "../components/AiAnalysis";
 import MarqueeModule from "react-fast-marquee";
 import toast from "react-hot-toast";
 import { apiFetch } from "../helper/api-fetch";
+import { HoldingStatus } from "../components/HoldingStatus";
 
 const Marquee = MarqueeModule.default ?? MarqueeModule;
 
 const RANGES = { "1W": 7, "1M": 30, "3M": 90, "1Y": 365 };
+const DEFAULT_ASSETS = {
+  SPY: { symbol: "SPY", asset_type: "stock" },
+  BTC: { symbol: "BTC", asset_type: "crypto" },
+};
 
 const SENTIMENT_STYLES = {
   positive: "border-emerald-500 bg-emerald-500/15 text-emerald-300",
@@ -68,6 +73,9 @@ export const Dashboard = () => {
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
+
+  const [defaultKey, setDefaultKey] = useState("SPY");
+  const chartAsset = selected ?? DEFAULT_ASSETS[defaultKey];
   const [history, setHistory] = useState([]);
   const [note, setNote] = useState("");
   const [analysis, setAnalysis] = useState("");
@@ -82,6 +90,9 @@ export const Dashboard = () => {
   const [range, setRange] = useState("1Y"); // 1W | 1M | 3M | 1Y
   const [chartType, setChartType] = useState("line"); // line | area | candle
   const [newsFilter, setNewsFilter] = useState("ALL");
+  const [assetToRemove, setAssetToRemove] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const removeDialogRef = useRef(null);
 
   const loadWatchlist = async () => {
     try {
@@ -161,24 +172,48 @@ export const Dashboard = () => {
     };
   }, [items]);
 
+  // useEffect(() => {
+  //   if (!selected) {
+  //     // eslint-disable-next-line react-hooks/set-state-in-effect
+  //     setHistory([]);
+  //     return;
+  //   }
+  //   const loadHistory = async () => {
+  //     setLoadingChart(true);
+  //     setChartError("");
+  //     setHistory([]);
+  //     try {
+  //       const jsonRes = await apiFetch(
+  //         `market/stocks/history/${selected.symbol}?type=${selected.asset_type}`,
+  //         "Failed to load price history",
+  //       );
+
+  //       const data = jsonRes ?? {};
+
+  //       setHistory(data.results ?? []);
+  //     } catch (err) {
+  //       setChartError(err.message);
+  //     } finally {
+  //       setLoadingChart(false);
+  //     }
+  //   };
+  //   loadHistory();
+  // }, [selected]);
+
+  const chartSymbol = chartAsset.symbol;
+  const chartAssetType = chartAsset.asset_type;
+
   useEffect(() => {
-    if (!selected) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setHistory([]);
-      return;
-    }
     const loadHistory = async () => {
       setLoadingChart(true);
       setChartError("");
       setHistory([]);
       try {
         const jsonRes = await apiFetch(
-          `market/stocks/history/${selected.symbol}?type=${selected.asset_type}`,
+          `market/stocks/history/${chartSymbol}?type=${chartAssetType}`,
           "Failed to load price history",
         );
-
         const data = jsonRes ?? {};
-
         setHistory(data.results ?? []);
       } catch (err) {
         setChartError(err.message);
@@ -187,7 +222,7 @@ export const Dashboard = () => {
       }
     };
     loadHistory();
-  }, [selected]);
+  }, [chartSymbol, chartAssetType]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -232,13 +267,18 @@ export const Dashboard = () => {
     e.preventDefault();
 
     try {
-      await apiFetch(`watchlist`, "Failed to add asset", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      await apiFetch(
+        `watchlist`,
+        "Failed to add asset",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ symbol, asset_type: assetType }),
         },
-        body: JSON.stringify({ symbol, asset_type: assetType }),
-      });
+        true,
+      );
 
       toast.success(`${symbol.toUpperCase()} added`);
       setSymbol("");
@@ -257,8 +297,24 @@ export const Dashboard = () => {
       if (selected?.id === id) setSelected(null);
       toast.success("Asset removed");
       loadWatchlist();
+      return true;
     } catch (err) {
       toast.error(err.message);
+      return false;
+    }
+  };
+
+  const confirmRemove = async () => {
+    if (!assetToRemove || removing) return;
+
+    setRemoving(true);
+    try {
+      const removed = await handleDelete(assetToRemove.id);
+      if (removed) {
+        removeDialogRef.current.close();
+      }
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -490,42 +546,45 @@ export const Dashboard = () => {
                     setSelected(item);
                     setNewsFilter(item.symbol);
                   }}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded px-3 py-2 ${
+                  className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded px-3 py-2 ${
                     selected?.id === item.id ? "bg-blue-700" : "bg-slate-700"
                   }`}
                 >
-                  <span className="w-14 shrink-0 truncate font-semibold">
+                  <span className="min-w-0 truncate font-semibold">
                     {item.symbol}
                   </span>
-                  <span className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
-                    <span className="shrink-0 whitespace-nowrap text-right font-mono tabular-nums text-slate-300">
+
+                  <span className="flex items-center justify-end gap-2 text-right font-mono tabular-nums">
+                    <span className="whitespace-nowrap text-slate-300">
                       {p?.price != null ? `$${p.price.toFixed(2)}` : "—"}
                     </span>
-                    <span
-                      className={`w-[4.5rem] shrink-0 whitespace-nowrap text-right font-mono text-sm tabular-nums ${
-                        p?.changePct == null
-                          ? "text-slate-500"
-                          : p.changePct >= 0
-                            ? "text-emerald-400"
-                            : "text-red-400"
-                      }`}
-                    >
-                      {p?.changePct != null
-                        ? `${p.changePct >= 0 ? "▲" : "▼"} ${Math.abs(p.changePct).toFixed(2)}%`
-                        : ""}
-                    </span>
-                    <span className="hidden shrink-0 rounded bg-slate-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-300 min-[480px]:inline-block">
-                      {item.asset_type === "crypto" ? "CRY" : "STK"}
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(item.id);
-                      }}
-                      className="shrink-0 text-red-400 hover:text-red-300"
-                    >
-                      ✕
-                    </button>
+                    {p?.changePct != null && (
+                      <span
+                        className={`whitespace-nowrap text-sm ${
+                          p.changePct >= 0 ? "text-emerald-400" : "text-red-400"
+                        }`}
+                      >
+                        {p.changePct >= 0 ? "▲" : "▼"}{" "}
+                        {Math.abs(p.changePct).toFixed(2)}%
+                      </span>
+                    )}
+                  </span>
+
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item.symbol} from watchlist`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setAssetToRemove(item);
+                      removeDialogRef.current.showModal();
+                    }}
+                    className="shrink-0 text-red-400 hover:text-red-300"
+                  >
+                    ✕
+                  </button>
+
+                  <span className="col-span-2 flex justify-end">
+                    <HoldingStatus item={item} />
                   </span>
                 </li>
               );
@@ -535,94 +594,107 @@ export const Dashboard = () => {
 
         <section className="rounded-lg bg-slate-800 p-4">
           <h2 className="mb-2 font-semibold">Market Chart</h2>
-          {selected ? (
-            <div>
-              <p className="font-semibold">{selected.symbol}</p>
-              <p
-                className={`text-sm ${chartError ? "text-red-400" : "text-slate-400"}`}
-              >
-                {loadingChart
-                  ? "Loading chart..."
-                  : chartError
-                    ? chartError
-                    : `${chartData.length} data points`}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <div className="flex gap-1">
-                  {Object.keys(RANGES).map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => setRange(r)}
-                      className={`shrink-0 rounded px-2 py-1 text-xs ${
-                        range === r
-                          ? "bg-blue-600"
-                          : "bg-slate-700 hover:bg-slate-600"
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1">
-                  {["line", "area", "candle"].map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setChartType(t)}
-                      className={`shrink-0 rounded px-2 py-1 text-xs capitalize ${
-                        chartType === t
-                          ? "bg-blue-600"
-                          : "bg-slate-700 hover:bg-slate-600"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
+          <div>
+            {!selected && (
+              <div className="mb-2 flex items-center gap-2">
+                <span className="text-sm text-slate-400">Market overview</span>
+                {Object.keys(DEFAULT_ASSETS).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDefaultKey(key)}
+                    className={`rounded px-2 py-1 text-xs ${
+                      defaultKey === key
+                        ? "bg-blue-600"
+                        : "bg-slate-700 hover:bg-slate-600"
+                    }`}
+                  >
+                    {key}
+                  </button>
+                ))}
               </div>
-              <div
-                className="mt-2 h-64"
-                hidden={loadingChart || history.length === 0}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  {chartType === "candle" ? (
-                    <ComposedChart data={chartData}>
-                      {axes}
-                      <Bar
-                        dataKey="range"
-                        shape={<Candle />}
-                        isAnimationActive={false}
-                      />
-                    </ComposedChart>
-                  ) : chartType === "area" ? (
-                    <AreaChart data={chartData}>
-                      {axes}
-                      <Area
-                        type="monotone"
-                        dataKey="close"
-                        stroke="#3b82f6"
-                        fill="#3b82f6"
-                        fillOpacity={0.2}
-                      />
-                    </AreaChart>
-                  ) : (
-                    <LineChart data={chartData}>
-                      {axes}
-                      <Line
-                        type="monotone"
-                        dataKey="close"
-                        stroke="#3b82f6"
-                        dot={false}
-                      />
-                    </LineChart>
-                  )}
-                </ResponsiveContainer>
+            )}
+            <p className="font-semibold">{chartAsset.symbol}</p>
+            <p
+              className={`text-sm ${chartError ? "text-red-400" : "text-slate-400"}`}
+            >
+              {loadingChart
+                ? "Loading chart..."
+                : chartError
+                  ? chartError
+                  : `${chartData.length} data points`}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex gap-1">
+                {Object.keys(RANGES).map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setRange(r)}
+                    className={`shrink-0 rounded px-2 py-1 text-xs ${
+                      range === r
+                        ? "bg-blue-600"
+                        : "bg-slate-700 hover:bg-slate-600"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1">
+                {["line", "area", "candle"].map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setChartType(t)}
+                    className={`shrink-0 rounded px-2 py-1 text-xs capitalize ${
+                      chartType === t
+                        ? "bg-blue-600"
+                        : "bg-slate-700 hover:bg-slate-600"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
               </div>
             </div>
-          ) : (
-            <p className="text-sm text-slate-400">
-              Select an asset from your watchlist.
-            </p>
-          )}
+            <div
+              className="mt-2 h-64"
+              hidden={loadingChart || history.length === 0}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                {chartType === "candle" ? (
+                  <ComposedChart data={chartData}>
+                    {axes}
+                    <Bar
+                      dataKey="range"
+                      shape={<Candle />}
+                      isAnimationActive={false}
+                    />
+                  </ComposedChart>
+                ) : chartType === "area" ? (
+                  <AreaChart data={chartData}>
+                    {axes}
+                    <Area
+                      type="monotone"
+                      dataKey="close"
+                      stroke="#3b82f6"
+                      fill="#3b82f6"
+                      fillOpacity={0.2}
+                    />
+                  </AreaChart>
+                ) : (
+                  <LineChart data={chartData}>
+                    {axes}
+                    <Line
+                      type="monotone"
+                      dataKey="close"
+                      stroke="#3b82f6"
+                      dot={false}
+                    />
+                  </LineChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+          </div>
         </section>
 
         <section className="rounded-lg bg-slate-800 p-4">
@@ -682,6 +754,48 @@ export const Dashboard = () => {
           </div>
         </section>
       </main>
+      <dialog
+        ref={removeDialogRef}
+        aria-labelledby="remove-asset-title"
+        aria-describedby="remove-asset-description"
+        onCancel={(event) => {
+          if (removing) event.preventDefault();
+        }}
+        onClose={() => setAssetToRemove(null)}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-slate-600 bg-slate-800 p-6 text-slate-100 shadow-xl backdrop:bg-black/70"
+      >
+        <h2 id="remove-asset-title" className="text-lg font-semibold">
+          Remove {assetToRemove?.symbol}?
+        </h2>
+
+        <p
+          id="remove-asset-description"
+          className="mt-2 text-sm text-slate-300"
+        >
+          This removes the asset from your watchlist, along with its saved
+          holding details and strategy notes. This action cannot be undone.
+        </p>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            autoFocus
+            disabled={removing}
+            onClick={() => removeDialogRef.current.close()}
+            className="rounded bg-slate-700 px-4 py-2 hover:bg-slate-600 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={removing}
+            onClick={confirmRemove}
+            className="rounded bg-red-600 px-4 py-2 font-semibold hover:bg-red-500 disabled:opacity-50"
+          >
+            {removing ? "Removing..." : "Remove asset"}
+          </button>
+        </div>
+      </dialog>
       {items.length > 0 && (
         <section id="news-section" className="mt-4 rounded-lg bg-slate-800 p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">

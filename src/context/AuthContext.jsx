@@ -65,6 +65,11 @@ export const AuthProvider = ({ children }) => {
     if (error) throw error;
   };
 
+  const updatePassword = async (password) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+  };
+
   // Operational Action 3: Expire active tokens and destroy session logs
   const logout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -72,7 +77,15 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Expose system parameters down the state trees
-  const value = { user, loading, signUp, login, loginWithOAuth, logout };
+  const value = {
+    user,
+    loading,
+    signUp,
+    login,
+    loginWithOAuth,
+    updatePassword,
+    logout,
+  };
 
   return (
     <AuthContext.Provider value={value}>
