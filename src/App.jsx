@@ -12,6 +12,7 @@ import { Auth } from "./views/Auth";
 import { Dashboard } from "./views/Dashboard";
 import { Portfolio } from "./views/Portfolio";
 import { Profile } from "./views/Profile";
+import { FirstUseDisclaimer } from "./components/FirstDisclaimer";
 
 function App() {
   return (
@@ -27,6 +28,7 @@ function App() {
             },
           }}
         />
+        <FirstUseDisclaimer />
         <Routes>
           {/* Public Authentication Route */}
           <Route path="/auth" element={<Auth />} />
