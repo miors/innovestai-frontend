@@ -1,9 +1,14 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Logo } from "./Logo";
 
 export const Header = () => {
   const { user, logout } = useAuth();
+
+  const navLinkClass = ({ isActive }) =>
+    isActive
+      ? "font-semibold text-blue-400 underline underline-offset-4"
+      : "text-slate-100 hover:text-blue-400";
 
   return (
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -13,16 +18,16 @@ export const Header = () => {
           Innovest<span className="font-black">AI</span>
         </h1>
       </Link>
-      <nav className="flex gap-4 text-sm">
-        <Link to="/dashboard" className="hover:text-blue-400">
+      <nav aria-label="Main navigation" className="flex gap-4 text-sm">
+        <NavLink to="/dashboard" className={navLinkClass}>
           Dashboard
-        </Link>
-        <Link to="/portfolio" className="hover:text-blue-400">
+        </NavLink>
+        <NavLink to="/portfolio" className={navLinkClass}>
           Portfolio
-        </Link>
-        <Link to="/profile" className="hover:text-blue-400">
+        </NavLink>
+        <NavLink to="/profile" className={navLinkClass}>
           Profile
-        </Link>
+        </NavLink>
       </nav>
       <div className="flex items-center gap-3 text-sm">
         <span className="hidden sm:inline">{user.email}</span>
